@@ -363,10 +363,75 @@ const deleteReading = async (req, res) => {
   }
 };
 
+// EXPORT READINGS AS CSV
+const exportReadingsCSV = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const readings = await prisma.reading.findMany({
+      where: {
+        userId,
+      },
+      orderBy: [
+        {
+          date: "desc",
+        },
+        {
+          createdAt: "asc",
+        },
+      ],
+    });
+
+    if (readings.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No readings available to export.",
+      });
+    }
+
+    const escapeCSV = (value) => {
+      const stringValue = String(value ?? "");
+
+      return `"${stringValue.replace(/"/g, '""')}"`;
+    };
+
+    const header = ["Date", "Time Slot", "Glucose Value (mg/dl)"];
+
+    const rows = readings.map((reading) => {
+      const date = reading.date.toISOString().split("T")[0];
+
+      return [
+        escapeCSV(date),
+        escapeCSV(reading.timeSlot),
+        escapeCSV(reading.value),
+      ].join(",");
+    });
+
+    const csv = [header.join(","), ...rows].join("\n");
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="glucose-readings.csv"',
+    );
+
+    return res.status(200).send(csv);
+  } catch (error) {
+    console.error("CSV export error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong.",
+    });
+  }
+};
+
 module.exports = {
   createReading,
   getReadings,
   getReadingById,
   deleteReading,
   updateReading,
+  exportReadingsCSV
 };

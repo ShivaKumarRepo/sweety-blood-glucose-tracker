@@ -7,6 +7,7 @@ const {
   getReadingById,
   updateReading,
   deleteReading,
+  exportReadingsCSV,
 } = require("../controllers/readingController");
 
 const router = express.Router();
@@ -18,5 +19,6 @@ router.get("/", getReadings);
 router.get("/:id", getReadingById);
 router.put("/:id", updateReading);
 router.delete("/:id", deleteReading);
+router.get("/export/csv", exportReadingsCSV);
 
 module.exports = router;
