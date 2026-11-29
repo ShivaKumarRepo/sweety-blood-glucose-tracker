@@ -13,18 +13,18 @@ export default function Header() {
   };
 
   return (
-    <header className="flex h-20 items-center justify-between border-b border-slate-200 bg-white px-5 sm:px-8">
-      <div>
-        <p className="text-sm text-slate-500">Welcome back,</p>
+    <header className="flex h-20 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 sm:px-8">
+      <div className="min-w-0">
+        <p className="text-sm text-slate-500">Welcome back</p>
 
-        <h2 className="font-semibold text-slate-900">{user?.name}</h2>
+        <h2 className="truncate font-semibold text-slate-900">{user?.name}</h2>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="hidden text-right sm:block">
-          <p className="text-sm font-medium text-slate-700">{user?.name}</p>
+      <div className="flex shrink-0 items-center gap-4">
+        <div className="hidden max-w-56 text-right sm:block">
+          <p className="truncate text-sm font-medium text-slate-700">{user?.name}</p>
 
-          <p className="text-xs text-slate-400">{user?.email}</p>
+          <p className="truncate text-xs text-slate-400">{user?.email}</p>
         </div>
 
         <button

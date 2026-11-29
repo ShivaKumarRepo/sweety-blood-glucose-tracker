@@ -1,4 +1,5 @@
 const prisma = require("../config/db");
+const ExcelJS = require("exceljs");
 
 const VALID_TIME_SLOTS = [
   "MORNING_FASTING",
@@ -139,23 +140,51 @@ const createReading = async (req, res) => {
 // GET ALL LOGGED-IN USER'S READINGS
 const getReadings = async (req, res) => {
   try {
-    const readings = await prisma.reading.findMany({
-      where: {
-        userId: req.user.id,
-      },
-      orderBy: [
-        {
-          date: "desc",
+    const userId = req.user.id;
+
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+
+    const limit = Math.min(
+      Math.max(parseInt(req.query.limit, 10) || 10, 1),
+      100,
+    );
+
+    const skip = (page - 1) * limit;
+
+    const [readings, total] = await Promise.all([
+      prisma.reading.findMany({
+        where: {
+          userId,
         },
-        {
-          createdAt: "desc",
+
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+
+        skip,
+        take: limit,
+      }),
+
+      prisma.reading.count({
+        where: {
+          userId,
         },
-      ],
-    });
+      }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
 
     return res.status(200).json({
       success: true,
+
       readings,
+
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
     });
   } catch (error) {
     console.error("Get readings error:", error);
@@ -395,19 +424,23 @@ const exportReadingsCSV = async (req, res) => {
       return `"${stringValue.replace(/"/g, '""')}"`;
     };
 
-    const header = ["Date", "Time Slot", "Glucose Value (mg/dl)"];
+    const header = ["Date (DD/MM/YYYY)", "Time Slot", "Glucose Value (mg/dl)"];
 
     const rows = readings.map((reading) => {
-      const date = reading.date.toISOString().split("T")[0];
+      const date = reading.date;
+      const day = String(date.getUTCDate()).padStart(2, "0");
+      const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+      const year = date.getUTCFullYear();
+      const formattedDate = `${day}/${month}/${year}`;
 
       return [
-        escapeCSV(date),
+        escapeCSV(formattedDate),
         escapeCSV(reading.timeSlot),
         escapeCSV(reading.value),
       ].join(",");
     });
 
-    const csv = [header.join(","), ...rows].join("\n");
+    const csv = `\uFEFF${[header.join(","), ...rows].join("\n")}`;
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
 
@@ -427,11 +460,105 @@ const exportReadingsCSV = async (req, res) => {
   }
 };
 
+const exportReadingsExcel = async (req, res) => {
+  try {
+    const readings = await prisma.reading.findMany({
+      where: {
+        userId: req.user.id,
+      },
+      orderBy: [{ date: "desc" }, { createdAt: "asc" }],
+    });
+
+    if (readings.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No readings available to export.",
+      });
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Readings");
+    const exportRows = readings.map((reading) => {
+      const date = reading.date;
+      const dateText = [
+        String(date.getUTCDate()).padStart(2, "0"),
+        String(date.getUTCMonth() + 1).padStart(2, "0"),
+        date.getUTCFullYear(),
+      ].join("-");
+
+      return {
+        date: new Date(`${date.toISOString().slice(0, 10)}T00:00:00.000Z`),
+        dateText,
+        timeSlot: SLOT_LABELS[reading.timeSlot] || reading.timeSlot,
+        value: reading.value,
+      };
+    });
+    const getColumnWidth = (header, values) =>
+      Math.min(
+        255,
+        Math.max(header.length, ...values.map((value) => String(value).length)) +
+          2,
+      );
+
+    worksheet.columns = [
+      {
+        header: "Date",
+        key: "date",
+        width: getColumnWidth(
+          "Date",
+          exportRows.map((row) => row.dateText),
+        ),
+        style: { numFmt: "dd-mm-yyyy" },
+      },
+      {
+        header: "Time Slot",
+        key: "timeSlot",
+        width: getColumnWidth(
+          "Time Slot",
+          exportRows.map((row) => row.timeSlot),
+        ),
+      },
+      {
+        header: "Glucose Value (mg/dl)",
+        key: "value",
+        width: getColumnWidth(
+          "Glucose Value (mg/dl)",
+          exportRows.map((row) => row.value),
+        ),
+      },
+    ];
+
+    worksheet.getRow(1).font = { bold: true };
+    worksheet.addRows(exportRows);
+
+    const buffer = await workbook.xlsx.writeBuffer();
+
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="glucose-readings.xlsx"',
+    );
+
+    return res.status(200).send(buffer);
+  } catch (error) {
+    console.error("Excel export error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong.",
+    });
+  }
+};
+
 module.exports = {
   createReading,
   getReadings,
   getReadingById,
   deleteReading,
   updateReading,
-  exportReadingsCSV
+  exportReadingsCSV,
+  exportReadingsExcel,
 };
