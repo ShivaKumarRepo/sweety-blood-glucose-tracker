@@ -1,15 +1,34 @@
-import "./App.css";
+import { Navigate, Route, Routes } from "react-router-dom";
 
-function App() {
+import AppLayout from "./components/layout/AppLayout";
+import ProtectedRoute from "./components/ProtectedRoute";
+
+import DashboardPage from "./pages/DashboardPage";
+import LoginPage from "./pages/LoginPage";
+import ReadingsPage from "./pages/ReadingsPage";
+import RegisterPage from "./pages/RegisterPage";
+import ReportsPage from "./pages/ReportsPage";
+
+export default function App() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold text-blue-600">Sweety</h1>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
 
-        <p className="mt-2 text-gray-600">Blood Glucose Tracker</p>
-      </div>
-    </div>
+      <Route path="/register" element={<RegisterPage />} />
+
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppLayout />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+
+          <Route path="/readings" element={<ReadingsPage />} />
+
+          <Route path="/reports" element={<ReportsPage />} />
+        </Route>
+      </Route>
+
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
   );
 }
-
-export default App;
