@@ -3,6 +3,7 @@ const cors = require("cors");
 require("dotenv").config();
 
 const authRoutes = require("./routes/authRoutes");
+const readingRoutes = require("./routes/readingRoutes");
 
 const app = express();
 
@@ -14,18 +15,9 @@ app.use(
 
 app.use(express.json());
 
-app.get("/", (req, res) => {
-  res.send("Welcome to Sweety Blood Glucose Tracker API");
-});
-
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Sweety API is running",
-  });
-});
-
 // Authentication
 app.use("/api/auth", authRoutes);
 
+// Reading
+app.use("/api/readings", readingRoutes);
 module.exports = app;
